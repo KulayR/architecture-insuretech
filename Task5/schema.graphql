@@ -1,0 +1,154 @@
+"""
+GraphQL-схема сервиса управления клиентскими данными (client-info).
+
+Заменяет REST API с множеством отдельных эндпоинтов:
+  - GET /clients/{id}
+  - GET /clients/{id}/documents
+  - GET /clients/{id}/relatives
+
+Преимущество: клиент запрашивает ровно те поля, которые нужны
+в конкретном сценарии, в рамках одного запроса.
+"""
+
+# ========== Типы ==========
+
+"""Документ клиента (паспорт, водительское удостоверение и т.д.)"""
+type Document {
+  """Уникальный идентификатор документа"""
+  id: ID!
+  """Тип документа (PASSPORT, DRIVER_LICENSE, SNILS и т.д.)"""
+  type: DocumentType!
+  """Номер документа"""
+  number: String!
+  """Дата выдачи"""
+  issueDate: String
+  """Дата окончания действия"""
+  expiryDate: String
+}
+
+"""Родственник клиента"""
+type Relative {
+  """Уникальный идентификатор записи о родственнике"""
+  id: ID!
+  """Тип родственной связи"""
+  relationType: RelationType!
+  """ФИО родственника"""
+  name: String!
+  """Возраст"""
+  age: Int
+}
+
+"""Клиент"""
+type Client {
+  """Уникальный идентификатор клиента"""
+  id: ID!
+  """ФИО клиента"""
+  name: String!
+  """Возраст"""
+  age: Int
+
+  """
+  Документы клиента.
+  Опциональный фильтр по типу документа позволяет запросить
+  только нужные документы (например, только паспорт).
+  """
+  documents(type: DocumentType): [Document!]!
+
+  """
+  Родственники клиента.
+  Опциональный фильтр по типу родственной связи.
+  """
+  relatives(relationType: RelationType): [Relative!]!
+}
+
+# ========== Перечисления ==========
+
+"""Тип документа"""
+enum DocumentType {
+  PASSPORT
+  DRIVER_LICENSE
+  SNILS
+  INN
+  BIRTH_CERTIFICATE
+  FOREIGN_PASSPORT
+  OTHER
+}
+
+"""Тип родственной связи"""
+enum RelationType {
+  SPOUSE
+  CHILD
+  PARENT
+  SIBLING
+  OTHER
+}
+
+# ========== Запросы ==========
+
+type Query {
+  """
+  Получить данные клиента по ID.
+  Заменяет все три REST-эндпоинта:
+    - GET /clients/{id} — базовые данные
+    - GET /clients/{id}/documents — документы
+    - GET /clients/{id}/relatives — родственники
+
+  Клиент сам выбирает, какие поля запросить.
+  """
+  client(id: ID!): Client
+
+  """
+  Получить данные нескольких клиентов по списку ID.
+  Полезно для batch-сценариев в core-app при оформлении страховок.
+  """
+  clients(ids: [ID!]!): [Client!]!
+}
+
+# ========== Мутации ==========
+
+"""Входные данные для создания/обновления клиента"""
+input ClientInput {
+  name: String!
+  age: Int
+}
+
+"""Входные данные для документа"""
+input DocumentInput {
+  type: DocumentType!
+  number: String!
+  issueDate: String
+  expiryDate: String
+}
+
+"""Входные данные для родственника"""
+input RelativeInput {
+  relationType: RelationType!
+  name: String!
+  age: Int
+}
+
+type Mutation {
+  """Создать нового клиента"""
+  createClient(input: ClientInput!): Client!
+
+  """Обновить данные клиента"""
+  updateClient(id: ID!, input: ClientInput!): Client!
+
+  """Добавить документ клиенту"""
+  addDocument(clientId: ID!, input: DocumentInput!): Document!
+
+  """Обновить документ"""
+  updateDocument(id: ID!, input: DocumentInput!): Document!
+
+  """Удалить документ"""
+  deleteDocument(id: ID!): Boolean!
+
+  """Добавить родственника"""
+  addRelative(clientId: ID!, input: RelativeInput!): Relative!
+
+  """Обновить данные родственника"""
+  updateRelative(id: ID!, input: RelativeInput!): Relative!
+
+  """Удалить родственника"""
+  deleteRelative(id: ID!): Boolean!
+}
